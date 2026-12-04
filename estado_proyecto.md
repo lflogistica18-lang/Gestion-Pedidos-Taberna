@@ -30,6 +30,8 @@
   derecha (opción B); menú recogible. **Pedidos:** último primero, Editar (mismo pedido, ticket "PEDIDO MODIFICADO") y Anular
   con motivo, por RPC. **PWA** se actualiza sola; pedido nuevo en Local; Delivery exige nombre y dirección; ticket a 22 px.
 **Proximo paso concreto:**
+0. **ARRANCAR POR ACÁ — Direcciones con ubicación + mapa** (lo pidió Lucas el 2026-12-04): leer la sección
+   "Direcciones con ubicación y mapa", abajo. Primero se cierran las preguntas abiertas con Lucas; después la base.
 1. **Logo** (lo pidió Lucas el 2026-11-25): ver la sección de abajo. Falta que Lucas pase el archivo.
 2. Merge de `ticket-programita-letra-grande` (código del programita + este estado): no cambia la app publicada ni pide
    deploy, es para que master tenga lo que ya corre en el local. Link: `.../compare/master...ticket-programita-letra-grande`.
@@ -48,6 +50,50 @@
   build --no-cache + `docker compose up -d`). Staging apagado en el VPS (`sgp-taberna-staging`, 8092) para probar builds y nginx.
 - Un pedido de prueba es un pedido real: anularlo después. Deuda: producto desactivado puede quedar en un carrito guardado;
   alta de producto no preelige la categoría abierta.
+---
+
+## Direcciones con ubicación y mapa — próximo tema (pedido de Lucas, 2026-12-04)
+
+Nota dejada para encararlo al retomar. **Todavía no se hizo nada: ni base, ni código.**
+
+**Qué quiere Lucas (en sus palabras, resumido):**
+- Una base de direcciones con ubicación geográfica. Se ubican con "el Nominatim que tenemos para las otras aplicaciones" y
+  quedan **guardadas (cacheadas)** para no volver a buscarlas.
+- **Una dirección puede tener varios clientes** (mismo edificio o misma casa, distintas personas). Hay que pensarlo desde la
+  creación inicial: quien toma el pedido pone la dirección, pone un nombre, y cuando la app le devuelve la dirección
+  encontrada le tiene que ofrecer los clientes que ya pidieron ahí (y poder agregar otro).
+- **Piso y departamento opcionales, sin sumar pasos:** "si no pone piso no le pido departamento". Y si aun así son muchas
+  consultas, va por **observación de texto libre**: "va a ser más simple eso que un autocompletar de piso y departamento".
+- **Lo más rápido posible** para quien carga el pedido: nada de scrollear ni de pantallas extra.
+- "Un nuevo lugar en la base y una nueva tabla."
+- Después: pasarle a la Taberna **la función del mapa de la agenda** para ver dónde está cada pedido, y las métricas de
+  siempre llevadas a pedidos: quiénes piden más, quiénes menos, por zona.
+
+**Cómo está hoy (verificado en el código el 2026-12-04):** el pedido guarda nombre y dirección como texto suelto en
+`sgp.orders` (`customer_name`, `delivery_address`, migración 004). No hay tabla de clientes ni de direcciones, ni latitud/longitud.
+Delivery ya exige nombre y dirección. La última migración es la 018, así que esto sería la **019**.
+
+**Propuesta para discutir (del agente, no decidida):**
+- Dos tablas nuevas en `sgp`: **direcciones** (texto como lo devolvió Nominatim, calle y altura, latitud, longitud, si se pudo
+  ubicar o no, cuándo) y **clientes** (nombre, teléfono si lo quieren, dirección a la que pertenece, piso/depto u observación).
+  El pedido pasa a apuntar a cliente y dirección, y **sigue guardando el texto** como hoy para que el ticket y el historial
+  no cambien. Mismas reglas de siempre: RLS por rol, sin DELETE, vuelta atrás.
+- En "Pedido +": al tipear la dirección primero se busca en lo ya guardado (instantáneo, sin Nominatim); solo si es nueva se
+  consulta Nominatim una vez y queda guardada. Elegida la dirección, aparecen los nombres que ya pidieron ahí como botones.
+- Piso/depto: arrancar con **un solo campo de observación** en el cliente (ej. "3° B, timbre roto"), que es lo que Lucas prefiere.
+- Si Nominatim no encuentra la dirección o está caído, **el pedido se carga igual** con el texto; queda "sin ubicar" para
+  corregir después. Nunca frenar la venta por el mapa.
+- Mapa y métricas van en una segunda tanda, cuando ya haya direcciones ubicadas.
+
+**Preguntas abiertas para Lucas al retomar:**
+- ¿Dónde vive el Nominatim (dirección del servicio) y qué proyecto tiene el mapa de la agenda? En la sesión de nube del
+  2026-12-04 no estaban a la vista (la carpeta `analisis-agenda-sanitas` del Omni vino vacía), así que no se pudo mirar cómo
+  se usa. La Taberna no tiene backend: hay que ver si el navegador puede consultarlo directo o hace falta un paso intermedio.
+- ¿Se guarda teléfono del cliente? (sirve para reconocerlo más rápido que por nombre).
+- ¿Las direcciones de los pedidos viejos se ubican también (para que el mapa arranque con historia) o solo de acá en adelante?
+- ¿En qué localidad/zona reparte la Taberna? Para acotar la búsqueda y que no traiga calles homónimas de otro lado.
+- ¿Los pedidos de Local (sin dirección) entran en las métricas de clientes o solo Delivery?
+
 ---
 
 ## Logo — próximo paso
